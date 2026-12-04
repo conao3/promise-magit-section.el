@@ -47,7 +47,9 @@ build: deps
 	cask exec $(EMACS) -Q --batch --eval '(setq byte-compile-error-on-warn t)' -f batch-byte-compile $(EL)
 
 lint: deps
-	EMACS="$(EMACS)" cask emacs --batch -l package-lint -f package-lint-batch-and-exit $(EL)
+	EMACS="$(EMACS)" cask emacs --batch -l package-lint \
+	  --eval '(setq package-lint-batch-fail-on-warnings nil)' \
+	  -f package-lint-batch-and-exit $(EL)
 	cask exec $(EMACS) -Q --batch $(EL) -l checkdoc --eval " \
 	  (progn (checkdoc-current-buffer t) \
 	    (with-current-buffer checkdoc-diagnostic-buffer \

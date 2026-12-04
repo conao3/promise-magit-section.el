@@ -45,11 +45,12 @@ initially.
 
 - Emacs 28.1 or later
 - magit-section 4.7.1 or later
-- promise 1.1 or later
+- promise 20210307.727 or later from MELPA
 
 * Installation
 
-Install =magit-section= and =promise= from MELPA. If you use =leaf=
+Install =magit-section= and =promise= from MELPA. The Promise 1.1
+release on MELPA Stable fails to load on Emacs 31.1. If you use =leaf=
 with =:vc= support, install this package from GitHub.
 
 #+begin_src emacs-lisp
