@@ -7,13 +7,13 @@ PACKAGE_NAME := promise-magit-section
 REPO_NAME    := promise-magit-section.el
 
 EMACS        ?= emacs
-ELS          := $(shell cask files)
+EL           := $(PACKAGE_NAME).el
 
 GIT_HOOKS    := pre-commit
 
 ##################################################
 
-.PHONY: all git-hook help build test clean
+.PHONY: all git-hook help deps build lint test check clean
 
 all: git-hook help
 
@@ -28,7 +28,7 @@ help:
 	$(info ========)
 	$(info   - make          # Install git-hook to your local .git folder)
 	$(info   - make build    # Compile Elisp files)
-	$(info   - make test     # Compile Elisp files and test $(PACKAGE_NAME))
+	$(info   - make check    # Build, lint, and test $(PACKAGE_NAME))
 	$(info )
 	$(info Cleaning)
 	$(info ========)
@@ -40,19 +40,25 @@ help:
 
 ##############################
 
-%.elc: %.el .cask
-	cask exec $(EMACS) -Q --batch -f batch-byte-compile $<
+deps:
+	EMACS="$(EMACS)" cask install
 
-.cask: Cask
-	cask install
-	touch $@
+build: deps
+	cask exec $(EMACS) -Q --batch --eval '(setq byte-compile-error-on-warn t)' -f batch-byte-compile $(EL)
 
-##############################
-
-build: $(ELS:%.el=%.elc)
+lint: deps
+	EMACS="$(EMACS)" cask emacs --batch -l package-lint -f package-lint-batch-and-exit $(EL)
+	cask exec $(EMACS) -Q --batch $(EL) -l checkdoc --eval " \
+	  (progn (checkdoc-current-buffer t) \
+	    (with-current-buffer checkdoc-diagnostic-buffer \
+	      (goto-char (point-min)) \
+	      (when (re-search-forward (caar checkdoc-output-error-regex-alist) nil t) \
+	        (princ (buffer-string)) (kill-emacs 1))))"
 
 test: build
 	cask exec $(EMACS) -Q --batch -L . -l $(PACKAGE_NAME)-tests.el -f cort-test-run
 
+check: lint test
+
 clean:
-	rm -rf $(ELS:%.el=%.elc) .cask
+	rm -rf $(EL:.el=.elc) .cask

@@ -1,40 +1,63 @@
 #+author: Naoya Yamashita
 
-#+html: <p align="center"><img src="docs/assets/banner.png" alt="promise-magit-section.el: Planned promise frontend for magit-section in Emacs, with only a stub so far" width="880"></p>
-
-#+html: <p align="center"><strong>Planned promise frontend for magit-section in Emacs, with only a stub so far</strong></p>
+#+html: <p align="center"><strong>Asynchronous Magit sections in Emacs</strong></p>
 
 #+html: <p align="center"><a href="https://github.com/conao3/promise-magit-section.el/actions/workflows/test.yml"><img src="https://github.com/conao3/promise-magit-section.el/actions/workflows/test.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://elispore.conao3.com/?q=repo:conao3/promise-magit-section.el"><img src="https://img.shields.io/static/v1?label=elispore&message=promise-magit-section.el&color=c96442" alt="Elispore"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/promise-magit-section.el" alt="License"></a> <a href="promise-magit-section.el"><img src="https://img.shields.io/badge/Emacs-28.1%2B-7F5AB6" alt="Emacs 28.1+"></a> <a href="https://github.com/conao3/promise-magit-section.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/promise-magit-section.el?style=flat" alt="GitHub stars"></a></p>
 
-#+html: <p align="center"><a href="#requirements">Requirements</a> | <a href="#installation">Install</a> | <a href="#contributing">Contributing</a> | <a href="#license">License</a></p>
+#+html: <p align="center"><a href="#usage">Usage</a> | <a href="#requirements">Requirements</a> | <a href="#installation">Install</a> | <a href="#contributing">Contributing</a> | <a href="#license">License</a></p>
 
 #+html: <h1>promise-magit-section.el</h1>
 
-A promise-based frontend for [[https://github.com/magit/magit][magit-section]].
+Insert a section in a [[https://github.com/magit/magit][magit-section]] buffer and fill its body when a
+promise resolves. A rejected promise displays an error in the section.
+
+* Usage
+
+Evaluate this example to open a read-only buffer. Put point on the
+heading and press =TAB= to fold or unfold the body.
+
+#+begin_src emacs-lisp
+(require 'promise-magit-section)
+
+(with-current-buffer (get-buffer-create "*Build status*")
+  (magit-section-mode)
+  (let ((inhibit-read-only t))
+    (erase-buffer)
+    (remove-overlays)
+    (magit-insert-section (magit-section)
+      (promise-magit-section-insert
+       "Build artifacts"
+       (promise:delay 2 "  linux.tar.gz\n  macos.tar.gz")))
+    (magit-section-show magit-root-section))
+  (goto-char (point-min))
+  (pop-to-buffer (current-buffer)))
+#+end_src
+
+#+html: <img src="docs/assets/async-sections.png" alt="An expanded build artifacts section and a release notes error in Emacs" width="840">
+
+Example data displayed with the Modus Operandi theme.
+
+Each promise supplies a string. Pass an optional value to identify the
+section across refreshes, and a non-nil fourth argument to fold it
+initially.
 
 * Requirements
 
 - Emacs 28.1 or later
-- magit-section 4.5.0 or later
+- magit-section 4.7.1 or later
+- promise 1.1 or later
 
 * Installation
 
-** Using leaf
+Install =magit-section= and =promise= from MELPA. If you use =leaf=
+with =:vc= support, install this package from GitHub.
 
 #+begin_src emacs-lisp
-(leaf promise-magit-section :ensure t)
+(leaf promise-magit-section
+  :vc (:url "https://github.com/conao3/promise-magit-section.el"))
 #+end_src
 
-** Using use-package
-
-#+begin_src emacs-lisp
-(use-package promise-magit-section
-  :ensure t)
-#+end_src
-
-** Manual Installation
-
-Clone this repository and add it to your =load-path=:
+To install manually, clone this repository and add it to your =load-path=.
 
 #+begin_src emacs-lisp
 (add-to-list 'load-path "/path/to/promise-magit-section.el")
@@ -58,10 +81,10 @@ Contributions are welcome. Please feel free to submit issues and pull requests.
    export PATH="$HOME/.cask/bin:$PATH"
    #+end_src
 
-2. Run tests:
+2. Build, lint, and run the tests:
 
    #+begin_src shell
-   make test
+   make check
    #+end_src
 
 * License

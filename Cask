@@ -6,4 +6,5 @@
 (package-file "promise-magit-section.el")
 
 (development
- (depends-on "cort"))
+ (depends-on "cort")
+ (depends-on "package-lint"))
