@@ -37,9 +37,29 @@ heading and press =TAB= to fold or unfold the body.
 
 Example data displayed with the Modus Operandi theme.
 
-Each promise supplies a string. Pass an optional value to identify the
-section across refreshes, and a non-nil fourth argument to fold it
-initially.
+By default, each promise supplies a string. Pass an optional third
+argument to identify the section across refreshes and a non-nil fourth
+argument to fold it initially. Settling a promise does not change the
+section's visibility. Results for replaced sections or killed buffers
+are ignored.
+
+A fifth argument can customize the pending message or turn a structured
+result into a string. For example, inside =magit-insert-section=:
+
+#+begin_src emacs-lisp
+(promise-magit-section-insert
+ "Build artifacts"
+ (promise:delay 2 '("linux.tar.gz" "macos.tar.gz"))
+ 'build-artifacts nil
+ (list :loading "Waiting for build artifacts..."
+       :format-result (lambda (files)
+                        (mapconcat (lambda (file) (concat "  " file))
+                                   files "\n"))))
+#+end_src
+
+Use an empty =:loading= string for a blank pending line. The formatter
+runs only on fulfillment, in the section's buffer, and must return a
+string. If it signals an error, the section displays that error.
 
 * Requirements
 
@@ -87,6 +107,11 @@ Contributions are welcome. Please feel free to submit issues and pull requests.
    #+begin_src shell
    make check
    #+end_src
+
+To use existing dependencies without Cask or network access, run
+=make check OFFLINE=1=. Ensure Emacs can load the cached dependencies
+(including =cort= and =package-lint=) via =EMACSLOADPATH= and that
+=package-lint= can find their installed package metadata.
 
 * License
 
