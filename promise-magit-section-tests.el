@@ -239,6 +239,25 @@
       (promise-magit-section-test--wait promise)
       (buffer-string))))
 
+(defun promise-magit-section-test--damaged-newline (in-formatter)
+  (with-temp-buffer
+    (magit-section-mode)
+    (let* ((promise (promise-resolve "Must not render"))
+           (inhibit-read-only t)
+           section
+           (damage (lambda ()
+                     (delete-region (1- (oref section end)) (oref section end)))))
+      (setq section
+            (promise-magit-section-test--render
+             promise nil
+             (when in-formatter
+               (list :format-result
+                     (lambda (result) (funcall damage) result)))))
+      (unless in-formatter
+        (funcall damage))
+      (promise-magit-section-test--wait promise)
+      (buffer-string))))
+
 (defun promise-magit-section-test--blank-heading ()
   (with-temp-buffer
     (magit-section-mode)
@@ -276,6 +295,10 @@
             '("Parent\nLeft\nFirst\nSecond\nRight\nThird\n" t t t t t))
     (:equal (promise-magit-section-test--removed-body)
             "Async\nNext\nUnchanged\n")
+    (:equal (promise-magit-section-test--damaged-newline nil)
+            "Async\nLoading...Next\nUnchanged\n")
+    (:equal (promise-magit-section-test--damaged-newline t)
+            "Async\nLoading...Next\nUnchanged\n")
     (:equal (promise-magit-section-test--blank-heading)
             '("\nResult\n" t t))))
 

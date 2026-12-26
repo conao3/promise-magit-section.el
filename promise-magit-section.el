@@ -126,6 +126,7 @@ sections and killed buffers are ignored."
          (markerp end)
          (eq (marker-buffer end) (current-buffer))
          (< start content end)
+         (eq (char-before end) ?\n)
          (eq (get-text-property start 'magit-section) section)
          (eq (get-text-property content 'magit-section) section)
          (eq (get-text-property (1- end) 'magit-section) section))))
@@ -152,16 +153,17 @@ sections and killed buffers are ignored."
          (start (marker-position content))
          (last (1- (oref section end)))
          (keymap (get-text-property last 'keymap))
-         (body (promise-magit-section--body text))
-         (newline (1- (length body)))
+         (newline (and (string-suffix-p "\n" text) (1- (length text))))
          (inhibit-read-only t))
     ;; Keep the final newline in place so the fold overlay never
     ;; evaporates and neighboring section boundaries remain intact.
     (delete-region start last)
     (goto-char start)
-    (insert (substring body 0 newline))
+    ;; Avoid copying a large TEXT that has no final newline to drop.
+    (insert (if newline (substring text 0 newline) text))
     (set-marker content start)
-    (set-text-properties (point) (1+ (point)) (text-properties-at newline body))
+    (set-text-properties (point) (1+ (point))
+                         (and newline (text-properties-at newline text)))
     (put-text-property start (1+ (point)) 'magit-section section)
     (when keymap
       (put-text-property start (1+ (point)) 'keymap keymap))))
