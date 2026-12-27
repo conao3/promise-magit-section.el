@@ -1,122 +1,68 @@
-#+author: Naoya Yamashita
-
+#+author: conao3
 #+html: <p align="center"><strong>Asynchronous Magit sections in Emacs</strong></p>
-
 #+html: <p align="center"><a href="https://github.com/conao3/promise-magit-section.el/actions/workflows/test.yml"><img src="https://github.com/conao3/promise-magit-section.el/actions/workflows/test.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://elispore.conao3.com/?q=repo:conao3/promise-magit-section.el"><img src="https://img.shields.io/static/v1?label=elispore&message=promise-magit-section.el&color=c96442" alt="Elispore"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/promise-magit-section.el" alt="License"></a> <a href="promise-magit-section.el"><img src="https://img.shields.io/badge/Emacs-28.1%2B-7F5AB6" alt="Emacs 28.1+"></a> <a href="https://github.com/conao3/promise-magit-section.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/promise-magit-section.el?style=flat" alt="GitHub stars"></a></p>
-
-#+html: <p align="center"><a href="#usage">Usage</a> | <a href="#requirements">Requirements</a> | <a href="#installation">Install</a> | <a href="#contributing">Contributing</a> | <a href="#license">License</a></p>
-
+#+html: <p align="center"><a href="#usage">Usage</a> | <a href="#installation">Install</a> | <a href="#license">License</a></p>
 #+html: <h1>promise-magit-section.el</h1>
 
-Insert a section in a [[https://github.com/magit/magit][magit-section]] buffer and fill its body when a
-promise resolves. A rejected promise displays an error in the section.
+Populating =magit-section= buffers from network calls or slow subprocesses blocks Emacs when values are fetched synchronously. =promise-magit-section.el= inserts a collapsible =magit-section= immediately with a loading placeholder, then swaps in the formatted result when the promise resolves or displays the error on rejection. It requires Emacs 28.1+, =magit-section= 4.7.1+, and =promise=.
+
+[[./docs/assets/async-sections.png]]
 
 * Usage
 
-Evaluate this example to open a read-only buffer. Put point on the
-heading and press =TAB= to fold or unfold the body.
+Call =promise-magit-section-insert= inside a =magit-section-mode= buffer, passing a heading, a promise, and optional =:loading= and =:format-result= arguments:
 
 #+begin_src emacs-lisp
+(require 'magit-section)
+(require 'promise)
 (require 'promise-magit-section)
 
-(with-current-buffer (get-buffer-create "*Build status*")
-  (magit-section-mode)
-  (let ((inhibit-read-only t))
-    (erase-buffer)
-    (remove-overlays)
-    (magit-insert-section (magit-section)
-      (promise-magit-section-insert
-       "Build artifacts"
-       (promise:delay 2 "  linux.tar.gz\n  macos.tar.gz")))
-    (magit-section-show magit-root-section))
-  (goto-char (point-min))
-  (pop-to-buffer (current-buffer)))
+(defun my-async-status-buffer ()
+  (interactive)
+  (let ((buf (get-buffer-create "*async-status*")))
+    (with-current-buffer buf
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (magit-section-mode)
+        (magit-insert-section (root)
+          (promise-magit-section-insert
+           'builds
+           "Recent Builds"
+           (promise-new
+            (lambda (resolve _reject)
+              (run-at-time 1 nil resolve '("build-104: ok" "build-105: ok"))))
+           :loading "Fetching builds..."
+           :format-result (lambda (items)
+                            (mapconcat #'identity items "\n"))))))
+    (pop-to-buffer buf)))
 #+end_src
 
-#+html: <img src="docs/assets/async-sections.png" alt="An expanded build artifacts section and a release notes error in Emacs" width="840">
-
-Example data displayed with the Modus Operandi theme.
-
-By default, each promise supplies a string. Pass an optional third
-argument to identify the section across refreshes and a non-nil fourth
-argument to fold it initially. Settling a promise does not change the
-section's visibility. Results for replaced sections or killed buffers
-are ignored.
-
-A fifth argument can customize the pending message or turn a structured
-result into a string. For example, inside =magit-insert-section=:
-
-#+begin_src emacs-lisp
-(promise-magit-section-insert
- "Build artifacts"
- (promise:delay 2 '("linux.tar.gz" "macos.tar.gz"))
- 'build-artifacts nil
- (list :loading "Waiting for build artifacts..."
-       :format-result (lambda (files)
-                        (mapconcat (lambda (file) (concat "  " file))
-                                   files "\n"))))
-#+end_src
-
-Use an empty =:loading= string for a blank pending line. The formatter
-runs only on fulfillment, in the section's buffer, and must return a
-string. If it signals an error, the section displays that error.
-
-* Requirements
-
-- Emacs 28.1 or later
-- magit-section 4.7.1 or later
-- promise 20210307.727 or later from MELPA
+When the promise fulfills, =:format-result= renders the resolved value into the section body. When the promise rejects, the section displays the error message in place of the placeholder.
 
 * Installation
 
-Install =magit-section= and =promise= from MELPA. The Promise 1.1
-release on MELPA Stable fails to load on Emacs 31.1. If you use =leaf=
-with =:vc= support, install this package from GitHub.
+Install =magit-section= and =promise= from MELPA (use MELPA rather than MELPA Stable 1.1 for =promise= on Emacs 31.1), then install =promise-magit-section.el= via =package-vc-install=, =leaf=, or manual =load-path=:
 
 #+begin_src emacs-lisp
+;; Built-in package-vc (Emacs 29+)
+(package-vc-install "https://github.com/conao3/promise-magit-section.el")
+#+end_src
+
+#+begin_src emacs-lisp
+;; With leaf
+(leaf magit-section :ensure t)
+(leaf promise :ensure t)
+
 (leaf promise-magit-section
   :vc (:url "https://github.com/conao3/promise-magit-section.el"))
 #+end_src
 
-To install manually, clone this repository and add it to your =load-path=.
-
 #+begin_src emacs-lisp
+;; Manual load-path
 (add-to-list 'load-path "/path/to/promise-magit-section.el")
 (require 'promise-magit-section)
 #+end_src
 
-* Contributing
-
-Contributions are welcome. Please feel free to submit issues and pull requests.
-
-** Development Setup
-
-1. Install [[https://github.com/cask/cask][Cask]] for dependency management:
-
-   #+begin_src shell
-   # Using Homebrew
-   brew install cask
-
-   # Or manual installation
-   git clone https://github.com/cask/cask ~/.cask
-   export PATH="$HOME/.cask/bin:$PATH"
-   #+end_src
-
-2. Build, lint, and run the tests:
-
-   #+begin_src shell
-   make check
-   #+end_src
-
-To use existing dependencies without Cask or network access, run
-=make check OFFLINE=1=. Ensure Emacs can load the cached dependencies
-(including =cort= and =package-lint=) via =EMACSLOADPATH= and that
-=package-lint= can find their installed package metadata.
-
 * License
 
-GPL-3.0. See [[https://github.com/conao3/promise-magit-section.el/blob/master/LICENSE][LICENSE]] for details.
-
-* Author
-
-Naoya Yamashita ([[https://github.com/conao3][conao3]])
+GPL-3.0. See [[file:LICENSE][LICENSE]] for details.
